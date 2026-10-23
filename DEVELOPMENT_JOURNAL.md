@@ -2,6 +2,20 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-10-23 — Reader nav no longer opens Guide prompts
+
+- **What:** Neither the signed-in reader nav nor the admin shell links to Guide prompts, and `/settings/prompts` is not a route. A direct visit falls through to the book list for a reader and to user management for an admin. `GET` and `PUT /api/auth/prompt-config` are unchanged, so an override already saved on an account still replaces the built-in generation and format prompts. The lens (custom angle, depth, emphasis) is unchanged.
+- **Why:** Readers should steer a guide with the lens. The raw prompt text should not be a settings page.
+- **Where:** `frontend/src/components/NavBar.js`, `frontend/src/App.js`, `docs/architecture.md`, `docs/knowledge_mapping.md`. `frontend/src/pages/PromptSettingsPage.js` remains in the tree and is not imported.
+- **Notes:** Promoted to production on 2026-10-23 from `feat/hide-reader-guide-prompts` (`dae0e09`) onto `prod`. Account caps from `feat/new-account-limits` are not in this deploy. Clearing a saved override still requires the API; there is no screen for it.
+
+## 2026-10-23 — Card prompt follows the three reading jobs
+
+- **What:** The built-in format prompt now writes Signpost as what this stretch is about and why it is here, Read along as how the author proceeds while the page is open (including where a skim loses the thread), and Carry forward as what remains after the page is closed, in words the reader can say back. Author-craft and takeaways emphasis blocks, the per-card JSON instructions, and the field descriptions match those jobs. Lengths stay 1–2 sentences, 3–5 steps, and 2–3 sentences.
+- **Why:** Those three jobs were the agreed reading standard for the always-visible card. The previous prompt asked only for arc, moves, and residue.
+- **Where:** `backend/services/prompt_defaults.py`, `backend/services/llm_service.py`, `backend/models/reading_guide.py`, `docs/knowledge_mapping.md`, `tests/test_knowledge_mapping.py`
+- **Notes:** A saved Guide prompts override still replaces the built-in text. Clearing that override is what picks up this wording. Existing generated cards are unchanged until a guide is regenerated. Included in the 2026-10-23 production promote. Account caps were not included.
+
 ## 2026-10-21 — Reader page cut to one third
 
 - **What:** The reader page budget dropped from 6,000 characters to 2,000. An image still costs half the budget, so a page holds 2,000 characters of text, 1,000 characters plus one image, or two images. Heading, fence, and long-word breaks still cannot pass the cap. Saved places still reopen by character offset.

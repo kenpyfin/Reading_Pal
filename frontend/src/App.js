@@ -11,7 +11,6 @@ import LoginPage from './pages/LoginPage';
 import AuthCallbackPage from './pages/AuthCallbackPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import UserManagementPage from './pages/UserManagementPage';
-import PromptSettingsPage from './pages/PromptSettingsPage';
 import {
   clearStoredAuthToken,
   clearStoredThemeOverride,
@@ -173,7 +172,6 @@ function App() {
                   <Route path="/admin/user-management" element={<UserManagementPage />} />
                   {/* Decide if admins should access these or be redirected */}
                   <Route path="/upload" element={<PdfUploadForm />} />
-                  <Route path="/settings/prompts" element={<PromptSettingsPage />} />
                   <Route path="/book/:bookId" element={(
                       <BookView
                         setNavBarExtra={setNavBarExtra}
@@ -196,7 +194,6 @@ function App() {
                 <>
                   <Route path="/" element={<BookList />} />
                   <Route path="/upload" element={<PdfUploadForm />} />
-                  <Route path="/settings/prompts" element={<PromptSettingsPage />} />
                   <Route path="/book/:bookId" element={(
                       <BookView
                         setNavBarExtra={setNavBarExtra}
