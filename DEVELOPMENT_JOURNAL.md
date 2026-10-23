@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-10-23 — Book list keeps its page
+
+- **What:** The book list restores the page you were on after you open a book, upload, or use Book List in the nav. The page is stored for this browser tab and written to `?page=` on `/` (page 1 omits the query). A stored page past the end of the library moves to the last page.
+- **Why:** `currentPage` lived only in component state, so every return to the list remounted it at page 1.
+- **Where:** `frontend/src/pages/BookList.js`, `frontend/src/utils/bookListPage.js`
+- **Notes:** Branch `fix/book-list-keep-page`. Closing the tab clears the remembered page. A shared `/?page=3` link wins over the stored page.
+
 ## 2026-10-23 — Reader nav no longer opens Guide prompts
 
 - **What:** Neither the signed-in reader nav nor the admin shell links to Guide prompts, and `/settings/prompts` is not a route. A direct visit falls through to the book list for a reader and to user management for an admin. `GET` and `PUT /api/auth/prompt-config` are unchanged, so an override already saved on an account still replaces the built-in generation and format prompts. The lens (custom angle, depth, emphasis) is unchanged.
