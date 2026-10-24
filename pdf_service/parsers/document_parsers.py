@@ -379,6 +379,39 @@ def prepare_epub_for_read(epub_path: str) -> None:
     _rewrite_epub_member(epub_path, opf_name, new_opf)
 
 
+def _drop_unresolved_spine_contents_id(epub_path: str) -> bool:
+    """Remove the spine contents id after ebooklib failed to resolve it.
+
+    The id can still be listed in the package. ebooklib 0.20 calls ``get_name()``
+    on ``get_item_with_id(toc)`` and that lookup can still be empty, for example
+    when the contents document is stored as a cover and keeps a different id.
+    Returns True when the attribute was removed.
+    """
+    with zipfile.ZipFile(epub_path, "r") as zf:
+        opf_name = _opf_member_name(zf)
+        root = etree.fromstring(zf.read(opf_name), _xml_parser())
+    spine = root.find(f"{{{_OPF_NS}}}spine")
+    if spine is None or "toc" not in spine.attrib:
+        return False
+    toc_id = spine.get("toc") or ""
+    logger.warning("Dropping unresolved spine contents id: %s", toc_id)
+    del spine.attrib["toc"]
+    new_opf = etree.tostring(root, xml_declaration=True, encoding="utf-8")
+    _rewrite_epub_member(epub_path, opf_name, new_opf)
+    return True
+
+
+def _read_prepared_epub(epub_path: str):
+    try:
+        return epub.read_epub(epub_path)
+    except AttributeError as exc:
+        if "get_name" not in str(exc):
+            raise
+        if not _drop_unresolved_spine_contents_id(epub_path):
+            raise
+        return epub.read_epub(epub_path)
+
+
 def _spine_document_items(book):
     """Chapter documents in spine order. A missing id is skipped."""
     documents = []
@@ -435,7 +468,7 @@ def convert_epub_bytes(
         epub_path = tmp.name
     try:
         prepare_epub_for_read(epub_path)
-        book = epub.read_epub(epub_path)
+        book = _read_prepared_epub(epub_path)
         parts: List[str] = []
         filenames: List[str] = []
         src_map: Dict[str, str] = {}

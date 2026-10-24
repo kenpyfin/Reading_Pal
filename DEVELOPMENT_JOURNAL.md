@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-10-23 — EPUB contents id that ebooklib cannot resolve is dropped
+
+- **What:** If opening an EPUB raises `get_name` on a missing contents item, the spine `toc` id is removed and the file is opened once more, even when that id is still listed in the package. The earlier repair still drops an id that is absent from the package, or a contents file that is not in the zip.
+- **Why:** `7.epub` still died on the production worker after the first repair. The log never dropped a contents id. ebooklib 0.20 calls `get_item_with_id(toc).get_name()` in `_load_spine`, and that lookup can be empty while the id remains in the package. One case is a contents document marked `properties="cover"`: ebooklib stores it as a cover and does not keep the manifest id.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `tests/test_epub_spine.py`, `docs/architecture.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. Dev reload does not own that worker.
+
 ## 2026-10-23 — Book list keeps its page
 
 - **What:** The book list restores the page you were on after you open a book, upload, or use Book List in the nav. The page is stored for this browser tab and written to `?page=` on `/` (page 1 omits the query). A stored page past the end of the library moves to the last page.
