@@ -179,6 +179,27 @@ def _store_epub_image(data: bytes, source_name: str, images_dir: str) -> Optiona
     return filename
 
 
+def _item_bytes(item) -> bytes:
+    """Original file bytes. ebooklib's get_content rebuilds HTML and can drop the body."""
+    data = getattr(item, "content", None)
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    if data:
+        return data
+    try:
+        loaded = item.get_content() or b""
+    except Exception:
+        logger.warning(
+            "Could not read EPUB item %s",
+            getattr(item, "file_name", None) or getattr(item, "id", None),
+            exc_info=True,
+        )
+        return b""
+    if isinstance(loaded, str):
+        return loaded.encode("utf-8")
+    return loaded or b""
+
+
 def _chapter_markdown_with_images(
     book,
     item,
@@ -186,7 +207,7 @@ def _chapter_markdown_with_images(
     src_map: Dict[str, str],
     filenames: List[str],
 ) -> str:
-    content = item.get_content() or b""
+    content = _item_bytes(item)
     if not images_dir:
         return html_bytes_to_markdown(content).strip()
     soup = BeautifulSoup(content, "html.parser")
@@ -291,11 +312,14 @@ def _local_name(element) -> str:
 
 
 def prepare_epub_for_read(epub_path: str) -> None:
-    """Drop a spine contents id that is not in the package, then the caller reads it again.
+    """Make the package readable, then the caller reads it again.
 
     ebooklib 0.20 follows the spine ``toc`` id and calls ``get_name()`` on that item.
     A missing id raises ``AttributeError`` before any chapter is read. A contents file
     that is listed but absent from the zip is removed so that file is skipped.
+    A spine entry that names a file is pointed at that file's package id, or kept
+    when the file is in the zip. A spine document marked as a cover keeps its real
+    id, and a plain HTML chapter is read as a document.
     The remaining spine itemrefs stay in their original order.
     """
     with zipfile.ZipFile(epub_path, "r") as zf:
@@ -328,6 +352,23 @@ def prepare_epub_for_read(epub_path: str) -> None:
     by_id = {item.get("id"): item for item in items if item.get("id")}
     ids = set(by_id)
     changed = False
+    href_to_id: Dict[str, str] = {}
+    ambiguous_hrefs = set()
+    for item in items:
+        item_id = item.get("id") or ""
+        href = unquote((item.get("href") or "").split("#", 1)[0].split("?", 1)[0]).replace("\\", "/")
+        if not item_id or not href:
+            continue
+        for key in {href, normpath(href), basename(href)}:
+            if not key:
+                continue
+            previous = href_to_id.get(key)
+            if previous is not None and previous != item_id:
+                ambiguous_hrefs.add(key)
+            else:
+                href_to_id[key] = item_id
+    for key in ambiguous_hrefs:
+        href_to_id.pop(key, None)
 
     def drop_manifest_id(item_id: str) -> None:
         nonlocal changed
@@ -367,7 +408,51 @@ def prepare_epub_for_read(epub_path: str) -> None:
         if ref.getparent() is not spine or _local_name(ref) != "itemref":
             continue
         idref = ref.get("idref") or ""
+        if not idref or idref in ids:
+            continue
+        mapped = href_to_id.get(idref) or href_to_id.get(basename(idref))
+        if not mapped:
+            continue
+        logger.warning("Resolving spine file %s to package id %s", idref, mapped)
+        ref.set("idref", mapped)
+        changed = True
+
+    cover_kept = 0
+    html_promoted = 0
+    for ref in list(spine):
+        if ref.getparent() is not spine or _local_name(ref) != "itemref":
+            continue
+        item = by_id.get(ref.get("idref") or "")
+        if item is None:
+            continue
+        props = (item.get("properties") or "").split()
+        if "cover" in props:
+            props = [prop for prop in props if prop != "cover"]
+            if props:
+                item.set("properties", " ".join(props))
+            else:
+                del item.attrib["properties"]
+            changed = True
+            cover_kept += 1
+        media = (item.get("media-type") or "").lower()
+        href = (item.get("href") or "").lower()
+        if media in {"text/html", "application/html", "text/xml"} and href.endswith((".xhtml", ".html", ".htm")):
+            item.set("media-type", "application/xhtml+xml")
+            changed = True
+            html_promoted += 1
+    if cover_kept:
+        logger.warning("Keeping %s spine documents that were marked as covers", cover_kept)
+    if html_promoted:
+        logger.warning("Reading %s spine documents marked as plain HTML", html_promoted)
+
+    for ref in list(spine):
+        if ref.getparent() is not spine or _local_name(ref) != "itemref":
+            continue
+        idref = ref.get("idref") or ""
         if idref and idref not in ids:
+            if _html_name(idref) and _href_in_zip(names, opf_dir, idref):
+                logger.warning("Keeping spine file that is not a package id: %s", idref)
+                continue
             logger.warning("Dropping spine contents id that is not in the package: %s", idref)
             spine.remove(ref)
             changed = True
@@ -412,31 +497,126 @@ def _read_prepared_epub(epub_path: str):
         return epub.read_epub(epub_path)
 
 
-def _spine_document_items(book):
-    """Chapter documents in spine order. A missing id is skipped."""
+def _html_name(name: str) -> bool:
+    base = unquote((name or "").split("#", 1)[0].split("?", 1)[0]).replace("\\", "/").lower()
+    return base.endswith((".xhtml", ".html", ".htm"))
+
+
+def _is_chapter_document(item) -> bool:
+    if item is None:
+        return False
+    try:
+        if item.get_type() == ebooklib.ITEM_DOCUMENT:
+            return True
+    except Exception:
+        pass
+    if _html_name(item.get_name() or ""):
+        return True
+    media = (getattr(item, "media_type", "") or "").lower()
+    return "html" in media or "xhtml" in media
+
+
+def _zip_bytes_for_href(zf: zipfile.ZipFile, opf_dir: str, names: Dict[str, str], href: str) -> bytes:
+    if not _html_name(href):
+        return b""
+    raw = unquote((href or "").split("#", 1)[0].split("?", 1)[0]).replace("\\", "/").lstrip("/")
+    if not raw:
+        return b""
+    candidates = [normpath(raw)]
+    if opf_dir:
+        candidates.append(normpath(posix_join(opf_dir, raw)))
+    for candidate in candidates:
+        member = names.get(candidate)
+        if member:
+            return zf.read(member)
+    base = basename(raw).lower()
+    hits = [member for cleaned, member in names.items() if basename(cleaned).lower() == base]
+    if len(hits) == 1:
+        return zf.read(hits[0])
+    return b""
+
+
+def _spine_document_items(book, epub_path: Optional[str] = None):
+    """Chapter documents in spine order.
+
+    A spine id can be a file name rather than a package id. A file that is in
+    the zip but missing from the loaded book is read from the zip.
+    """
     documents = []
     seen = set()
-    for entry in getattr(book, "spine", None) or []:
-        idref = entry[0] if isinstance(entry, tuple) else entry
-        if isinstance(idref, str):
-            item = book.get_item_with_id(idref)
-            label = idref
-        else:
-            item = idref
-            label = getattr(item, "id", None)
-        if item is None:
-            logger.warning("Skipping spine contents id that is not in the package: %s", label)
-            continue
-        if item.get_type() != ebooklib.ITEM_DOCUMENT:
-            continue
-        key = item.get_id() or item.get_name()
-        if key in seen:
-            continue
-        seen.add(key)
-        documents.append(item)
-    if documents:
+    zf = None
+    opf_dir = ""
+    names: Dict[str, str] = {}
+    if epub_path:
+        try:
+            zf = zipfile.ZipFile(epub_path, "r")
+            opf_name = _opf_member_name(zf)
+            opf_dir = dirname(opf_name.replace("\\", "/"))
+            if opf_dir == ".":
+                opf_dir = ""
+            for info in zf.infolist():
+                cleaned = normpath(info.filename.replace("\\", "/").lstrip("/"))
+                if cleaned not in {"", "."}:
+                    names[cleaned] = info.filename
+        except Exception:
+            logger.warning("Could not open EPUB zip for spine files", exc_info=True)
+            zf = None
+    try:
+        for entry in getattr(book, "spine", None) or []:
+            idref = entry[0] if isinstance(entry, tuple) else entry
+            if isinstance(idref, str):
+                item = book.get_item_with_id(idref)
+                if item is None:
+                    item = _lookup_epub_item(book, idref)
+                label = idref
+            else:
+                item = idref
+                label = getattr(item, "id", None) or getattr(item, "file_name", None)
+            if item is None and zf is not None and isinstance(idref, str):
+                data = _zip_bytes_for_href(zf, opf_dir, names, idref)
+                if data:
+                    item = epub.EpubItem(
+                        uid=idref,
+                        file_name=idref,
+                        media_type="application/xhtml+xml",
+                        content=data,
+                    )
+                    logger.warning("Reading spine file that is not a package id: %s", label)
+            if item is None:
+                logger.warning("Skipping spine contents id that is not in the package: %s", label)
+                continue
+            if not _is_chapter_document(item):
+                continue
+            key = id(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            documents.append(item)
+        if documents:
+            return documents
+        for item in book.get_items():
+            if not _is_chapter_document(item):
+                continue
+            key = id(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            documents.append(item)
         return documents
-    return list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT))
+    finally:
+        if zf is not None:
+            zf.close()
+
+
+def keep_failed_upload(source_path: str, storage_dir: Optional[str]) -> Optional[str]:
+    """Copy a failed upload under the sibling failed/ directory."""
+    if not source_path or not storage_dir or not os.path.isfile(source_path):
+        return None
+    failed_dir = os.path.join(os.path.dirname(os.path.abspath(storage_dir)), "failed")
+    os.makedirs(failed_dir, exist_ok=True)
+    dest = os.path.join(failed_dir, os.path.basename(source_path))
+    shutil.copy2(source_path, dest)
+    return dest
 
 
 def epub_bytes_to_markdown(
@@ -472,7 +652,7 @@ def convert_epub_bytes(
         parts: List[str] = []
         filenames: List[str] = []
         src_map: Dict[str, str] = {}
-        for item in _spine_document_items(book):
+        for item in _spine_document_items(book, epub_path):
             try:
                 md = _chapter_markdown_with_images(book, item, images_dir, src_map, filenames)
             except Exception:

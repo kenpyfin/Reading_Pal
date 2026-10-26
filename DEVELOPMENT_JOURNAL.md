@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-10-26 — EPUB spine files are read even when ebooklib drops their ids
+
+- **What:** Spine entries that name a file (`part0000.xhtml`) are resolved to the package id, or read from the zip when that file is present. A spine document marked `properties="cover"` keeps its real id and file name, and plain HTML chapters are read as documents. Chapter text comes from the original file bytes. A failed upload is copied to the sibling `failed/` directory of `PDF_STORAGE_PATH` before the temp file is deleted.
+- **Why:** Production opened `7.epub` after the contents-id repair, then skipped every spine id from `part0000.xhtml` through `part0034.xhtml` and returned no chapter text. ebooklib stores a document marked as a cover under the id `cover` and the name `cover.xhtml`, so the real spine id is gone. Its rebuilt HTML also replaces the chapter with a cover template. The failed upload was deleted with the temp file, so the bytes could not be inspected.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `pdf_service/app.py`, `tests/test_epub_spine.py`, `docs/architecture.md`, `docs/operations.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. Dev reload does not own that worker. Failed copies land in `/home/ken/pdf_service_storage/failed/` on this host.
+
 ## 2026-10-23 — EPUB contents id that ebooklib cannot resolve is dropped
 
 - **What:** If opening an EPUB raises `get_name` on a missing contents item, the spine `toc` id is removed and the file is opened once more, even when that id is still listed in the package. The earlier repair still drops an id that is absent from the package, or a contents file that is not in the zip.

@@ -24,6 +24,7 @@ from parsers.document_parsers import (
     epub_bytes_to_markdown,
     html_bytes_to_markdown,
     images_are_already_inline,
+    keep_failed_upload,
     mobi_or_azw_to_epub_bytes,
     txt_bytes_to_markdown,
 )
@@ -1213,6 +1214,9 @@ async def perform_pdf_processing(
         callback_status = "failed"
         callback_message = f"Processing failed: {str(e)}"
         processing_error_detail = str(e)
+        kept = keep_failed_upload(temp_input_path, PDF_STORAGE_PATH)
+        if kept:
+            logger.warning("Job %s: Kept failed upload at %s", job_id, kept)
     finally:
         # Cleanup temporary file regardless of success or failure
         try:

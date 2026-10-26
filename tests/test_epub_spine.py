@@ -219,3 +219,71 @@ def test_unresolved_contents_id_is_stripped_after_get_name():
 
     markdown = _markdown(raw)
     assert markdown.index("Beta text.") < markdown.index("Alpha text.")
+
+
+def _mark_chapters_as_covers(raw: bytes) -> bytes:
+    opf_name = _opf_name(raw)
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        text = zf.read(opf_name).decode("utf-8")
+    needle = 'media-type="application/xhtml+xml"'
+    if needle not in text:
+        raise AssertionError("generated package has no xhtml item")
+    text = text.replace(needle, needle + ' properties="cover"')
+    return _replace_opf(raw, text.encode("utf-8"))
+
+
+def test_cover_property_does_not_drop_chapter_text():
+    markdown = _markdown(_mark_chapters_as_covers(_two_chapter_epub()))
+    assert "Beta text." in markdown
+    assert "Alpha text." in markdown
+    assert markdown.index("Beta text.") < markdown.index("Alpha text.")
+    assert "![Cover]()" not in markdown
+
+
+def _with_filename_spine_and_html_media(raw: bytes) -> bytes:
+    opf_name = _opf_name(raw)
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        root = etree.fromstring(zf.read(opf_name))
+    manifest = None
+    spine = None
+    for child in root:
+        if etree.QName(child).localname == "manifest":
+            manifest = child
+        elif etree.QName(child).localname == "spine":
+            spine = child
+    if manifest is None or spine is None:
+        raise AssertionError("generated package has no manifest or spine")
+    href_by_id = {}
+    for item in manifest:
+        if etree.QName(item).localname != "item":
+            continue
+        if (item.get("media-type") or "") != "application/xhtml+xml":
+            continue
+        href_by_id[item.get("id")] = item.get("href")
+        item.set("media-type", "text/html")
+        item.set("id", "id-" + (item.get("id") or ""))
+    for ref in spine:
+        if etree.QName(ref).localname != "itemref":
+            continue
+        href = href_by_id.get(ref.get("idref"))
+        if href:
+            ref.set("idref", href)
+    return _replace_opf(raw, etree.tostring(root, xml_declaration=True, encoding="utf-8"))
+
+
+def test_filename_spine_and_html_media_type_still_reads_chapters():
+    markdown = _markdown(_with_filename_spine_and_html_media(_two_chapter_epub()))
+    assert markdown.index("Beta text.") < markdown.index("Alpha text.")
+
+
+def test_keep_failed_upload_copies_beside_storage(tmp_path):
+    from parsers.document_parsers import keep_failed_upload
+
+    storage = tmp_path / "pdfs"
+    storage.mkdir()
+    source = storage / "job_7.epub"
+    source.write_bytes(b"epub-bytes")
+    kept = keep_failed_upload(str(source), str(storage))
+    assert kept == str(tmp_path / "failed" / "job_7.epub")
+    assert Path(kept).read_bytes() == b"epub-bytes"
+    assert source.read_bytes() == b"epub-bytes"
