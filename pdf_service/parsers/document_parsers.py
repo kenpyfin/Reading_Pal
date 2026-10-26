@@ -206,6 +206,9 @@ def _chapter_markdown_with_images(
     images_dir: Optional[str],
     src_map: Dict[str, str],
     filenames: List[str],
+    image_zip: Optional[zipfile.ZipFile] = None,
+    opf_dir: str = "",
+    zip_names: Optional[Dict[str, str]] = None,
 ) -> str:
     content = _item_bytes(item)
     if not images_dir:
@@ -219,11 +222,20 @@ def _chapter_markdown_with_images(
         if not resolved:
             continue
         image_item = _lookup_epub_item(book, resolved)
-        if image_item is None:
+        if image_item is not None:
+            data = image_item.get_content() or b""
+            source_name = image_item.get_name() or resolved
+        elif image_zip is not None:
+            data = _zip_member_bytes(image_zip, opf_dir, zip_names or {}, resolved)
+            if not data:
+                logger.warning("EPUB image was not in the zip: %s (from %s)", src, chapter_name)
+                continue
+            logger.warning("Reading EPUB image from the zip: %s", resolved)
+            source_name = resolved
+        else:
             logger.warning("EPUB image was not in the zip: %s (from %s)", src, chapter_name)
             continue
-        data = image_item.get_content() or b""
-        filename = _store_epub_image(data, image_item.get_name() or resolved, images_dir)
+        filename = _store_epub_image(data, source_name, images_dir)
         if not filename:
             logger.warning("EPUB image has no supported bytes: %s", src)
             continue
@@ -516,24 +528,47 @@ def _is_chapter_document(item) -> bool:
     return "html" in media or "xhtml" in media
 
 
-def _zip_bytes_for_href(zf: zipfile.ZipFile, opf_dir: str, names: Dict[str, str], href: str) -> bytes:
-    if not _html_name(href):
-        return b""
+def _epub_zip_layout(zf: zipfile.ZipFile) -> Tuple[str, Dict[str, str]]:
+    opf_name = _opf_member_name(zf)
+    opf_dir = dirname(opf_name.replace("\\", "/"))
+    if opf_dir == ".":
+        opf_dir = ""
+    names: Dict[str, str] = {}
+    for info in zf.infolist():
+        cleaned = normpath(info.filename.replace("\\", "/").lstrip("/"))
+        if cleaned not in {"", "."}:
+            names[cleaned] = info.filename
+    return opf_dir, names
+
+
+def _zip_member_bytes(zf: zipfile.ZipFile, opf_dir: str, names: Dict[str, str], href: str) -> bytes:
+    """Bytes for a zip path, or for a filename when that name is unique."""
     raw = unquote((href or "").split("#", 1)[0].split("?", 1)[0]).replace("\\", "/").lstrip("/")
     if not raw:
         return b""
-    candidates = [normpath(raw)]
-    if opf_dir:
-        candidates.append(normpath(posix_join(opf_dir, raw)))
+    candidates = []
+    for candidate in (normpath(raw), normpath(posix_join(opf_dir, raw)) if opf_dir else ""):
+        if not candidate or candidate in {".", ".."} or candidate.startswith("../"):
+            continue
+        if candidate not in candidates:
+            candidates.append(candidate)
     for candidate in candidates:
         member = names.get(candidate)
         if member:
             return zf.read(member)
     base = basename(raw).lower()
+    if not base:
+        return b""
     hits = [member for cleaned, member in names.items() if basename(cleaned).lower() == base]
     if len(hits) == 1:
         return zf.read(hits[0])
     return b""
+
+
+def _zip_bytes_for_href(zf: zipfile.ZipFile, opf_dir: str, names: Dict[str, str], href: str) -> bytes:
+    if not _html_name(href):
+        return b""
+    return _zip_member_bytes(zf, opf_dir, names, href)
 
 
 def _spine_document_items(book, epub_path: Optional[str] = None):
@@ -550,14 +585,7 @@ def _spine_document_items(book, epub_path: Optional[str] = None):
     if epub_path:
         try:
             zf = zipfile.ZipFile(epub_path, "r")
-            opf_name = _opf_member_name(zf)
-            opf_dir = dirname(opf_name.replace("\\", "/"))
-            if opf_dir == ".":
-                opf_dir = ""
-            for info in zf.infolist():
-                cleaned = normpath(info.filename.replace("\\", "/").lstrip("/"))
-                if cleaned not in {"", "."}:
-                    names[cleaned] = info.filename
+            opf_dir, names = _epub_zip_layout(zf)
         except Exception:
             logger.warning("Could not open EPUB zip for spine files", exc_info=True)
             zf = None
@@ -628,6 +656,8 @@ def epub_bytes_to_markdown(
     When images_dir is set, each img src inside the zip is written under a
     content hash and the src is rewritten to /images/app/<hash> before the
     HTML becomes markdown. The picture stays where it sits in the chapter.
+    An image missing from the package is read from the zip by its path, or by
+    its filename when that name appears once.
     """
     markdown, filenames, _src_map = convert_epub_bytes(raw_bytes, images_dir)
     return markdown, filenames
@@ -652,19 +682,44 @@ def convert_epub_bytes(
         parts: List[str] = []
         filenames: List[str] = []
         src_map: Dict[str, str] = {}
-        for item in _spine_document_items(book, epub_path):
+        image_zip = None
+        opf_dir = ""
+        zip_names: Dict[str, str] = {}
+        if images_dir:
             try:
-                md = _chapter_markdown_with_images(book, item, images_dir, src_map, filenames)
+                image_zip = zipfile.ZipFile(epub_path, "r")
+                opf_dir, zip_names = _epub_zip_layout(image_zip)
             except Exception:
-                logger.warning(
-                    "Skipping unreadable EPUB chapter: %s",
-                    item.get_name() or item.get_id(),
-                    exc_info=True,
-                )
-                continue
-            if md:
-                parts.append(md)
-        return "\n\n---\n\n".join(parts).strip(), filenames, src_map
+                logger.warning("Could not open EPUB zip for images", exc_info=True)
+                if image_zip is not None:
+                    image_zip.close()
+                image_zip = None
+        try:
+            for item in _spine_document_items(book, epub_path):
+                try:
+                    md = _chapter_markdown_with_images(
+                        book,
+                        item,
+                        images_dir,
+                        src_map,
+                        filenames,
+                        image_zip,
+                        opf_dir,
+                        zip_names,
+                    )
+                except Exception:
+                    logger.warning(
+                        "Skipping unreadable EPUB chapter: %s",
+                        item.get_name() or item.get_id(),
+                        exc_info=True,
+                    )
+                    continue
+                if md:
+                    parts.append(md)
+            return "\n\n---\n\n".join(parts).strip(), filenames, src_map
+        finally:
+            if image_zip is not None:
+                image_zip.close()
     finally:
         try:
             os.remove(epub_path)

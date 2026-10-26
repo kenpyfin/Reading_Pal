@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-10-26 — EPUB images are read from the zip when the package omits them
+
+- **What:** An image missing from the ebooklib package is read from the zip by its path, or by its filename when that name appears once. The chapter markdown then points at `/images/app/<hash>`.
+- **Why:** `7.epub` loaded its chapters from the zip, but all 15 illustrations (`image_rsrc3HB.jpg` through `image_rsrc3HT.jpg`) were never package items. Image lookup only searched that table, so the reader kept the original filenames and no image files were written.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `tests/test_epub_images.py`, `docs/architecture.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. The copy already in the library stays picture-less until `7.epub` is uploaded again. Dev reload does not own that worker.
+
 ## 2026-10-26 — EPUB spine files are read even when ebooklib drops their ids
 
 - **What:** Spine entries that name a file (`part0000.xhtml`) are resolved to the package id, or read from the zip when that file is present. A spine document marked `properties="cover"` keeps its real id and file name, and plain HTML chapters are read as documents. Chapter text comes from the original file bytes. A failed upload is copied to the sibling `failed/` directory of `PDF_STORAGE_PATH` before the temp file is deleted.
