@@ -4,6 +4,11 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AngleLensPopover, NewGuideDialog } from './PromptConfigPopover';
 import { matchesMobileLayout, subscribeMobileLayout } from '../utils/mobileLayout';
+import {
+  GUIDE_FONT_SIZE_DEFAULT,
+  GUIDE_LINE_HEIGHT_DEFAULT,
+  guideTypographyCssVars,
+} from '../utils/readerTypography';
 import './ReadingGuidePane.css';
 
 const markdownTableComponents = {
@@ -615,8 +620,27 @@ const ReadingGuidePane = ({
   onRoadmapReturnFocusDone,
   hideHeader = false,
   mobileChromeHidden = false,
+  fontSize = GUIDE_FONT_SIZE_DEFAULT,
+  lineHeight = GUIDE_LINE_HEIGHT_DEFAULT,
 }) => {
   const paneRef = useRef(null);
+  const guideTypeStyle = useMemo(
+    () => guideTypographyCssVars(fontSize, lineHeight),
+    [fontSize, lineHeight],
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    Object.entries(guideTypeStyle).forEach(([name, value]) => {
+      root.style.setProperty(name, value);
+    });
+    return () => {
+      Object.keys(guideTypeStyle).forEach((name) => {
+        root.style.removeProperty(name);
+      });
+    };
+  }, [guideTypeStyle]);
   const [selectedGraphImage, setSelectedGraphImage] = useState(null);
   const [showBulkGenerateModal, setShowBulkGenerateModal] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
@@ -897,7 +921,11 @@ const ReadingGuidePane = ({
   );
 
   return (
-    <div className={`reading-guide-pane ${isVisible ? 'visible' : ''} ${embedInMainArea ? 'reading-guide-pane-embed' : ''}`} ref={paneRef}>
+    <div
+      className={`reading-guide-pane ${isVisible ? 'visible' : ''} ${embedInMainArea ? 'reading-guide-pane-embed' : ''}`}
+      ref={paneRef}
+      style={guideTypeStyle}
+    >
       <div className="reading-guide-content" ref={scrollContainerRef}>
         {hideHeader ? (
           <div

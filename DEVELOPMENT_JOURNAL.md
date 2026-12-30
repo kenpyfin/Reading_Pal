@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-12-30 — Guide view font and line spacing on production
+
+- **What:** In Guide, the reader bar A− / A+ and LH− / LH+ controls change the guide cards. In Original they still change the book. Guide starts at 12px and 1.5. Book stays at 18px and 1.7. Each view keeps its own size for the visit.
+- **Why:** The same buttons stayed visible in Guide but only changed the hidden book text.
+- **Where:** `frontend/src/pages/BookView.js`, `frontend/src/components/ReadingGuidePane.js`, `frontend/src/components/ReadingGuidePane.css`, `frontend/src/utils/readerTypography.js`
+- **Notes:** Promoted to `prod` from `af79120` on `feat/guide-font-controls`. Humanizer prompts and the unfinished job tracker stay off production. Deploy with `./deploy.sh --no-prune` in the production worktree.
+
 ## 2026-12-29 — Author Shortcut and Outsider Guide opened on production
 
 - **What:** Author Shortcut and Outsider Guide are always-open sections on each reading-guide card. The Generate shortcut / Rewrite for a new reader buttons remain click-triggered. Nothing generates on its own.

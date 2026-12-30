@@ -10,6 +10,8 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   font-size: 0.85rem;
   line-height: 1.48;
+  --guide-font-scale: 1;
+  --guide-line-scale: 1;
 }
 
 .reading-guide-pane.visible {
@@ -280,8 +282,8 @@
   overflow-y: auto; /* Allow content to scroll */
   flex-grow: 1; /* Content area takes remaining space */
   min-height: 0; /* Let flex item shrink so overflow-y applies here; otherwise the outer book pane scrolls only */
-  font-size: 0.9em; /* Adjust base font size for guide content */
-  line-height: 1.5;
+  font-size: calc(0.9em * var(--guide-font-scale, 1)); /* Card body follows the guide type controls */
+  line-height: calc(1.5 * var(--guide-line-scale, 1));
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -498,7 +500,7 @@
 
 .guide-section-content {
   margin-bottom: 8px;
-  line-height: 1.55;
+  line-height: calc(1.55 * var(--guide-line-scale, 1));
 }
 
 .guide-section-link {
@@ -627,7 +629,7 @@
 
 .roadmap-field-label {
   display: block;
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--guide-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -644,7 +646,7 @@
 }
 
 .roadmap-takeaway-body {
-  line-height: 1.45;
+  line-height: calc(1.45 * var(--guide-line-scale, 1));
   font-size: 0.9em;
   color: var(--color-text-subtle);
 }
@@ -667,7 +669,7 @@
 .roadmap-thought-steps {
   margin: 6px 0 0 1.1em;
   padding: 0;
-  line-height: 1.5;
+  line-height: calc(1.5 * var(--guide-line-scale, 1));
   font-size: 0.95em;
   color: var(--color-text);
 }
@@ -739,8 +741,8 @@
   margin: 2px 0 8px 46px;
   font-style: italic;
   color: var(--color-text-secondary);
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: calc(0.78rem * var(--guide-font-scale, 1));
+  line-height: calc(1.35 * var(--guide-line-scale, 1));
   overflow-wrap: break-word;
 }
 
@@ -764,7 +766,7 @@
   color: var(--color-text);
   font-size: 0.92em;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: calc(1.45 * var(--guide-line-scale, 1));
 }
 
 .roadmap-thought-thread {
@@ -824,7 +826,7 @@
 
 .roadmap-thought-step-text {
   color: var(--color-text-secondary);
-  line-height: 1.45;
+  line-height: calc(1.45 * var(--guide-line-scale, 1));
   overflow-wrap: break-word;
 }
 
@@ -1110,7 +1112,7 @@
   white-space: pre-wrap;
   font-style: italic;
   font-size: 0.92em;
-  line-height: 1.5;
+  line-height: calc(1.5 * var(--guide-line-scale, 1));
   max-height: 300px;
   overflow-y: auto;
 }
@@ -1447,9 +1449,9 @@
 
 .roadmap-card-chat-modal-header h4 {
   margin: 0;
-  font-size: 1rem;
+  font-size: calc(1rem * var(--guide-font-scale, 1));
   color: var(--color-text);
-  line-height: 1.35;
+  line-height: calc(1.35 * var(--guide-line-scale, 1));
   min-width: 0;
 }
 
@@ -1464,7 +1466,7 @@
 
 .roadmap-card-chat-hint,
 .roadmap-card-chat-empty {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--guide-font-scale, 1));
   color: var(--color-text-muted);
   margin: 0 0 8px;
 }
@@ -1483,7 +1485,7 @@
 .roadmap-card-chat-message {
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--guide-font-scale, 1));
 }
 
 .roadmap-card-chat-message--user {
@@ -1500,14 +1502,14 @@
 
 .roadmap-card-chat-role {
   display: block;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--guide-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-muted);
   margin-bottom: 4px;
 }
 
 .roadmap-card-chat-content {
-  line-height: 1.45;
+  line-height: calc(1.45 * var(--guide-line-scale, 1));
 }
 
 .roadmap-card-chat-compose {
@@ -1526,6 +1528,8 @@
   background: var(--color-bg);
   color: var(--color-text);
   font-family: inherit;
+  font-size: calc(0.9rem * var(--guide-font-scale, 1));
+  line-height: calc(1.45 * var(--guide-line-scale, 1));
 }
 
 .roadmap-card-chat-compose-actions {
