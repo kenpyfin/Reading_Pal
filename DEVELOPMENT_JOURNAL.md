@@ -2,6 +2,13 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-12-29 — Author Shortcut and Outsider Guide opened on production
+
+- **What:** Author Shortcut and Outsider Guide are always-open sections on each reading-guide card. The Generate shortcut / Rewrite for a new reader buttons remain click-triggered. Nothing generates on its own.
+- **Why:** The operator asked to put the open sections on the public site without shipping the Humanizer prompt rewrite or the uncommitted guide-generation job tracker.
+- **Where:** `frontend/src/components/ReadingGuidePane.js`, `frontend/src/components/ReadingGuidePane.css`
+- **Notes:** Promoted to `prod` from the frontend half of `067ca8c`. Backend prompt files in that commit stay off production. Deploy with `./deploy.sh --no-prune` in the production worktree.
+
 ## 2026-10-26 — EPUB images are read from the zip when the package omits them
 
 - **What:** An image missing from the ebooklib package is read from the zip by its path, or by its filename when that name appears once. The chapter markdown then points at `/images/app/<hash>`.

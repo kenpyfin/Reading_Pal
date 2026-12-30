@@ -828,6 +828,25 @@
   overflow-wrap: break-word;
 }
 
+.roadmap-rewrite-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 4px 16px;
+}
+
+.roadmap-rewrite-section {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.roadmap-rewrite-section .guide-section-link {
+  margin-top: 8px;
+}
+
+/* Legacy drawer class names kept so older markup/CSS refs do not break */
 .roadmap-secondary-drawers {
   display: flex;
   flex-direction: column;
@@ -1054,53 +1073,20 @@
   margin: 3px 0;
 }
 
-.roadmap-alternative-reading {
-  margin-top: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  background: var(--color-bg);
-}
-
-.roadmap-alternative-reading summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.roadmap-alternative-reading-content {
-  margin-top: 8px;
-}
-
-.roadmap-alternative-reading-stats {
-  margin: 0 0 8px 0;
-  font-size: 0.82em;
-  color: var(--color-text-muted);
-  overflow-wrap: break-word;
-}
-
-.roadmap-alternative-reading-content p {
-  margin: 0;
-}
-
+.roadmap-alternative-reading,
 .roadmap-outsider-guide {
-  margin-top: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  background: var(--color-bg);
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
-.roadmap-outsider-guide summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
+.roadmap-alternative-reading-content,
 .roadmap-outsider-guide-content {
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
+.roadmap-alternative-reading-stats,
 .roadmap-outsider-guide-stats {
   margin: 0 0 8px 0;
   font-size: 0.82em;
@@ -1108,6 +1094,7 @@
   overflow-wrap: break-word;
 }
 
+.roadmap-alternative-reading-content p,
 .roadmap-outsider-guide-content p {
   margin: 0;
 }

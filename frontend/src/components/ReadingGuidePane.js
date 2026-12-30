@@ -391,10 +391,12 @@ function RoadmapCard({
     />
   );
 
-  const secondaryDrawers = (
-    <div className="roadmap-secondary-drawers">
-      <details className="roadmap-alternative-reading roadmap-secondary-drawer">
-        <summary>{isAlternativeReadingLoading ? 'Generating author shortcut...' : 'Author Shortcut'}</summary>
+  const rewriteSections = (
+    <div className="roadmap-rewrite-sections">
+      <section className="roadmap-alternative-reading roadmap-rewrite-section" aria-label="Author Shortcut">
+        <span className="roadmap-field-label">
+          {isAlternativeReadingLoading ? 'Generating author shortcut...' : 'Author Shortcut'}
+        </span>
         <div className="roadmap-alternative-reading-content">
           {hasShortcut && Number.isFinite(item.alternative_source_word_count) && Number.isFinite(item.alternative_word_count) && (
             <p className="roadmap-alternative-reading-stats">
@@ -418,9 +420,11 @@ function RoadmapCard({
             {isAlternativeReadingLoading ? 'Generating author shortcut...' : hasShortcut ? 'Regenerate shortcut' : 'Generate shortcut'}
           </button>
         </div>
-      </details>
-      <details className="roadmap-outsider-guide roadmap-secondary-drawer">
-        <summary>{isOutsiderGuideLoading ? 'Rewriting…' : 'Outsider Guide'}</summary>
+      </section>
+      <section className="roadmap-outsider-guide roadmap-rewrite-section" aria-label="Outsider Guide">
+        <span className="roadmap-field-label">
+          {isOutsiderGuideLoading ? 'Rewriting…' : 'Outsider Guide'}
+        </span>
         <div className="roadmap-outsider-guide-content">
           {hasOutsider && Number.isFinite(item.outsider_source_word_count) && Number.isFinite(item.outsider_word_count) && (
             <p className="roadmap-outsider-guide-stats">
@@ -444,7 +448,7 @@ function RoadmapCard({
             {isOutsiderGuideLoading ? 'Rewriting…' : hasOutsider ? 'Regenerate' : 'Rewrite for a new reader'}
           </button>
         </div>
-      </details>
+      </section>
     </div>
   );
 
@@ -502,6 +506,8 @@ function RoadmapCard({
         <blockquote className="roadmap-quote">{item.preview_text || item.key_quote}</blockquote>
       )}
 
+      {showDetails && rewriteSections}
+
       {showDetails && (
         narrow ? (
           <div className="roadmap-card-actions roadmap-card-actions--compact">
@@ -513,7 +519,6 @@ function RoadmapCard({
               <div className="roadmap-card-more-panel">
                 {graphAction}
                 {chatAction}
-                {secondaryDrawers}
               </div>
             </details>
           </div>
@@ -540,8 +545,6 @@ function RoadmapCard({
           </button>
         </div>
       )}
-
-      {showDetails && !narrow && secondaryDrawers}
 
       {hasChildren && expanded && showDetails && (
         <div className="roadmap-children">
