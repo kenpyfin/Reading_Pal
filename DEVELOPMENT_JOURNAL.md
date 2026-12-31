@@ -2,6 +2,69 @@
 
 Chronological log of meaningful implementation work: decisions, behavior changes, and where to look in the codebase. Agents and humans should **read relevant sections before** planning or changing related code, and **append an entry after** non-trivial work.
 
+## 2026-12-31 — Production line promoted to GitHub main
+
+- **What:** GitHub `main` now carries the production line through guide font and line-spacing controls, open Author Shortcut and Outsider Guide sections, EPUB spine and image repairs, book-list page restore, hidden reader guide prompts, and the three card-job prompts. The README showcase already on `main` is kept. Unused `frontend/nginx.conf` and `frontend/pages/BookList.js` stay deleted. PDF reformat safeguards from the working line stay in place.
+- **Why:** `main` had stopped at the 2026-10-21 page-cap promote plus the README PRs, while production continued.
+- **Where:** GitHub `main` via `promote/shipped-line-to-main` from `prod` (`5e3fd16`).
+- **Notes:** Humanizer prompt rewrite, account caps, and the unfinished job tracker stay off this promote. Production deploy is unchanged.
+
+## 2026-12-30 — Guide view font and line spacing on production
+
+- **What:** In Guide, the reader bar A− / A+ and LH− / LH+ controls change the guide cards. In Original they still change the book. Guide starts at 12px and 1.5. Book stays at 18px and 1.7. Each view keeps its own size for the visit.
+- **Why:** The same buttons stayed visible in Guide but only changed the hidden book text.
+- **Where:** `frontend/src/pages/BookView.js`, `frontend/src/components/ReadingGuidePane.js`, `frontend/src/components/ReadingGuidePane.css`, `frontend/src/utils/readerTypography.js`
+- **Notes:** Promoted to `prod` from `af79120` on `feat/guide-font-controls`. Humanizer prompts and the unfinished job tracker stay off production. Deploy with `./deploy.sh --no-prune` in the production worktree.
+
+## 2026-12-29 — Author Shortcut and Outsider Guide opened on production
+
+- **What:** Author Shortcut and Outsider Guide are always-open sections on each reading-guide card. The Generate shortcut / Rewrite for a new reader buttons remain click-triggered. Nothing generates on its own.
+- **Why:** The operator asked to put the open sections on the public site without shipping the Humanizer prompt rewrite or the uncommitted guide-generation job tracker.
+- **Where:** `frontend/src/components/ReadingGuidePane.js`, `frontend/src/components/ReadingGuidePane.css`
+- **Notes:** Promoted to `prod` from the frontend half of `067ca8c`. Backend prompt files in that commit stay off production. Deploy with `./deploy.sh --no-prune` in the production worktree.
+
+## 2026-10-26 — EPUB images are read from the zip when the package omits them
+
+- **What:** An image missing from the ebooklib package is read from the zip by its path, or by its filename when that name appears once. The chapter markdown then points at `/images/app/<hash>`.
+- **Why:** `7.epub` loaded its chapters from the zip, but all 15 illustrations (`image_rsrc3HB.jpg` through `image_rsrc3HT.jpg`) were never package items. Image lookup only searched that table, so the reader kept the original filenames and no image files were written.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `tests/test_epub_images.py`, `docs/architecture.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. The copy already in the library stays picture-less until `7.epub` is uploaded again. Dev reload does not own that worker.
+
+## 2026-10-26 — EPUB spine files are read even when ebooklib drops their ids
+
+- **What:** Spine entries that name a file (`part0000.xhtml`) are resolved to the package id, or read from the zip when that file is present. A spine document marked `properties="cover"` keeps its real id and file name, and plain HTML chapters are read as documents. Chapter text comes from the original file bytes. A failed upload is copied to the sibling `failed/` directory of `PDF_STORAGE_PATH` before the temp file is deleted.
+- **Why:** Production opened `7.epub` after the contents-id repair, then skipped every spine id from `part0000.xhtml` through `part0034.xhtml` and returned no chapter text. ebooklib stores a document marked as a cover under the id `cover` and the name `cover.xhtml`, so the real spine id is gone. Its rebuilt HTML also replaces the chapter with a cover template. The failed upload was deleted with the temp file, so the bytes could not be inspected.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `pdf_service/app.py`, `tests/test_epub_spine.py`, `docs/architecture.md`, `docs/operations.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. Dev reload does not own that worker. Failed copies land in `/home/ken/pdf_service_storage/failed/` on this host.
+
+## 2026-10-23 — EPUB contents id that ebooklib cannot resolve is dropped
+
+- **What:** If opening an EPUB raises `get_name` on a missing contents item, the spine `toc` id is removed and the file is opened once more, even when that id is still listed in the package. The earlier repair still drops an id that is absent from the package, or a contents file that is not in the zip.
+- **Why:** `7.epub` still died on the production worker after the first repair. The log never dropped a contents id. ebooklib 0.20 calls `get_item_with_id(toc).get_name()` in `_load_spine`, and that lookup can be empty while the id remains in the package. One case is a contents document marked `properties="cover"`: ebooklib stores it as a cover and does not keep the manifest id.
+- **Where:** `pdf_service/parsers/document_parsers.py`, `tests/test_epub_spine.py`, `docs/architecture.md`
+- **Notes:** Production document worker only. Restart with `./scripts/pdf_service_host.sh restart` in the production worktree. Dev reload does not own that worker.
+
+## 2026-10-23 — Book list keeps its page
+
+- **What:** The book list restores the page you were on after you open a book, upload, or use Book List in the nav. The page is stored for this browser tab and written to `?page=` on `/` (page 1 omits the query). A stored page past the end of the library moves to the last page.
+- **Why:** `currentPage` lived only in component state, so every return to the list remounted it at page 1.
+- **Where:** `frontend/src/pages/BookList.js`, `frontend/src/utils/bookListPage.js`
+- **Notes:** Branch `fix/book-list-keep-page`. Closing the tab clears the remembered page. A shared `/?page=3` link wins over the stored page.
+
+## 2026-10-23 — Reader nav no longer opens Guide prompts
+
+- **What:** Neither the signed-in reader nav nor the admin shell links to Guide prompts, and `/settings/prompts` is not a route. A direct visit falls through to the book list for a reader and to user management for an admin. `GET` and `PUT /api/auth/prompt-config` are unchanged, so an override already saved on an account still replaces the built-in generation and format prompts. The lens (custom angle, depth, emphasis) is unchanged.
+- **Why:** Readers should steer a guide with the lens. The raw prompt text should not be a settings page.
+- **Where:** `frontend/src/components/NavBar.js`, `frontend/src/App.js`, `docs/architecture.md`, `docs/knowledge_mapping.md`. `frontend/src/pages/PromptSettingsPage.js` remains in the tree and is not imported.
+- **Notes:** Promoted to production on 2026-10-23 from `feat/hide-reader-guide-prompts` (`dae0e09`) onto `prod`. Account caps from `feat/new-account-limits` are not in this deploy. Clearing a saved override still requires the API; there is no screen for it.
+
+## 2026-10-23 — Card prompt follows the three reading jobs
+
+- **What:** The built-in format prompt now writes Signpost as what this stretch is about and why it is here, Read along as how the author proceeds while the page is open (including where a skim loses the thread), and Carry forward as what remains after the page is closed, in words the reader can say back. Author-craft and takeaways emphasis blocks, the per-card JSON instructions, and the field descriptions match those jobs. Lengths stay 1–2 sentences, 3–5 steps, and 2–3 sentences.
+- **Why:** Those three jobs were the agreed reading standard for the always-visible card. The previous prompt asked only for arc, moves, and residue.
+- **Where:** `backend/services/prompt_defaults.py`, `backend/services/llm_service.py`, `backend/models/reading_guide.py`, `docs/knowledge_mapping.md`, `tests/test_knowledge_mapping.py`
+- **Notes:** A saved Guide prompts override still replaces the built-in text. Clearing that override is what picks up this wording. Existing generated cards are unchanged until a guide is regenerated. Included in the 2026-10-23 production promote. Account caps were not included.
+
 ## 2026-10-22 — README leads with the reading lens
 
 - **What:** The README opening now presents Reading Pal as a lens-based reading roadmap. Custom guides follow the reader’s angle. Original text and figures stay beside the guide, with one-tap passage jumps, notes, and Q&A. Setup and service layout are unchanged.

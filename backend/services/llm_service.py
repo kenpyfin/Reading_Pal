@@ -902,12 +902,14 @@ Return ONLY valid JSON, no other text."""
         if emphasis == "author_craft":
             parts.append(
                 "\n\nEMPHASIS: Author craft. thought_process should track diction, sequence of moves, "
-                "and how claims are articulated. Keep takeaway to 2 sentences of residue."
+                "and how claims are articulated, and mark the sentence a skim would miss. "
+                "Keep takeaway to 2 sentences the reader can say after the page is closed."
             )
         elif emphasis == "takeaways":
             parts.append(
-                "\n\nEMPHASIS: Hard takeaways. takeaway is the sharpest residue (2–3 sentences). "
-                "thought_process is a short thread of only the decisive moves (3 steps)."
+                "\n\nEMPHASIS: Hard takeaways. takeaway is the sharpest what-of-it the reader can recite "
+                "(2–3 sentences). thought_process is a short thread of only the decisive moves (3 steps), "
+                "including the turn where the point would be lost."
             )
         if depth == "compact":
             parts.append(
@@ -1014,14 +1016,15 @@ Return ONLY valid JSON, no other text."""
                 "Return JSON only:\n"
                 '{\n'
                 '  "title": "refined card title anchored in the author\'s logic and diction",\n'
-                '  "purpose": "1–2 signpost sentences: why this stretch matters in the book\'s arc (no claims list)",\n'
-                '  "thought_process": ["opens with…", "complicates with…", "illustrates by…", "pays off by…"],\n'
-                '  "takeaway": "2–3 sentences max: residue to carry forward—compression of the thread\'s payoff, not a retell",\n'
+                '  "purpose": "1–2 sentences: what this stretch is about, and why it is here (no claims list)",\n'
+                '  "thought_process": ["opens with…", "the thread turns here—easy to lose…", "complicates with…", "pays off by…"],\n'
+                '  "takeaway": "2–3 sentences the reader can say after the page is closed: what of it, already earned in the thread",\n'
                 '  "quote": "verbatim 1–3 sentence quote chosen for literary beauty, rhetorical power, or signature articulation",\n'
                 '  "reference_paragraph": "optional longer excerpt for context"\n'
                 "}\n"
-                "thought_process: provide 3–5 progressive verb/move steps (not mini-summaries). "
-                "takeaway: 2–3 sentences maximum; compress, do not dump. "
+                "thought_process: provide 3–5 progressive verb/move steps that follow how the author proceeds, "
+                "and mark where the thread is easy to lose (not mini-summaries). "
+                "takeaway: 2–3 sentences maximum; what remains after the page is closed, said so the reader can recite it. "
                 "Do not include reading_summary or reading_bullets. "
                 "If a field has no good value, use an empty string or []. "
                 "Always fill purpose and thought_process when the source supports it; keep the three roles clearly distinct."

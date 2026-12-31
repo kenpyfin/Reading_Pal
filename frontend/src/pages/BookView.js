@@ -20,6 +20,15 @@ import {
   resolveGuideNavigationOffset,
 } from '../utils/guideJump';
 import {
+  BOOK_FONT_SIZE_DEFAULT,
+  BOOK_LINE_HEIGHT_DEFAULT,
+  GUIDE_FONT_SIZE_DEFAULT,
+  GUIDE_LINE_HEIGHT_DEFAULT,
+  stepFontSize,
+  stepLineHeight,
+  typographyForView,
+} from '../utils/readerTypography';
+import {
   MAX_PAGE_BUDGET as APPROX_CHARS_PER_PAGE,
   calculatePageBoundaries,
 } from '../utils/pageBoundaries';
@@ -588,30 +597,49 @@ function BookView({
   const guideSearchHighlightRef = useRef(null); // Ref for the highlighted element to scroll to
   // --- END State for Reading Guide Search/Highlight ---
 
-  // --- Font Control State (moved from BookPane) ---
-  const [fontSize, setFontSize] = useState(18);
-  const [lineHeight, setLineHeight] = useState(1.7);
-  const FONT_SIZE_STEP = 1;
-  const MIN_FONT_SIZE = 10;
-  const MAX_FONT_SIZE = 32;
-  const LINE_HEIGHT_STEP = 0.1;
-  const MIN_LINE_HEIGHT = 1.2;
-  const MAX_LINE_HEIGHT = 2.5;
+  // --- Font Control State (book and guide keep independent sizes) ---
+  const [bookFontSize, setBookFontSize] = useState(BOOK_FONT_SIZE_DEFAULT);
+  const [bookLineHeight, setBookLineHeight] = useState(BOOK_LINE_HEIGHT_DEFAULT);
+  const [guideFontSize, setGuideFontSize] = useState(GUIDE_FONT_SIZE_DEFAULT);
+  const [guideLineHeight, setGuideLineHeight] = useState(GUIDE_LINE_HEIGHT_DEFAULT);
+  const activeTypography = typographyForView(
+    viewMode,
+    { fontSize: bookFontSize, lineHeight: bookLineHeight },
+    { fontSize: guideFontSize, lineHeight: guideLineHeight },
+  );
+  const fontSize = activeTypography.fontSize;
+  const lineHeight = activeTypography.lineHeight;
 
   const increaseFontSize = () => {
-    setFontSize(prevSize => Math.min(prevSize + FONT_SIZE_STEP, MAX_FONT_SIZE));
+    if (viewMode === 'guide') {
+      setGuideFontSize((prevSize) => stepFontSize(prevSize, 1));
+      return;
+    }
+    setBookFontSize((prevSize) => stepFontSize(prevSize, 1));
   };
 
   const decreaseFontSize = () => {
-    setFontSize(prevSize => Math.max(prevSize - FONT_SIZE_STEP, MIN_FONT_SIZE));
+    if (viewMode === 'guide') {
+      setGuideFontSize((prevSize) => stepFontSize(prevSize, -1));
+      return;
+    }
+    setBookFontSize((prevSize) => stepFontSize(prevSize, -1));
   };
 
   const increaseLineHeight = () => {
-    setLineHeight(prevHeight => parseFloat(Math.min(prevHeight + LINE_HEIGHT_STEP, MAX_LINE_HEIGHT).toFixed(2)));
+    if (viewMode === 'guide') {
+      setGuideLineHeight((prevHeight) => stepLineHeight(prevHeight, 1));
+      return;
+    }
+    setBookLineHeight((prevHeight) => stepLineHeight(prevHeight, 1));
   };
 
   const decreaseLineHeight = () => {
-    setLineHeight(prevHeight => parseFloat(Math.max(prevHeight - LINE_HEIGHT_STEP, MIN_LINE_HEIGHT).toFixed(2)));
+    if (viewMode === 'guide') {
+      setGuideLineHeight((prevHeight) => stepLineHeight(prevHeight, -1));
+      return;
+    }
+    setBookLineHeight((prevHeight) => stepLineHeight(prevHeight, -1));
   };
   // --- END Font Control State ---
 
@@ -4160,6 +4188,8 @@ function BookView({
                   hideHeader={isMobileView && viewMode === 'guide'}
                   mobileChromeHidden={mobileChromeHidden}
                   embedInMainArea={true}
+                  fontSize={guideFontSize}
+                  lineHeight={guideLineHeight}
                   focusItemId={guideReturnItemId}
                   onRoadmapReturnFocusDone={handleRoadmapReturnFocusDone}
                 />
@@ -4175,8 +4205,8 @@ function BookView({
                   imageUrls={bookData.image_urls}
                   onTextSelect={handleTextSelect}
                   onHighlightClick={handleHighlightClick}
-                  fontSize={fontSize}
-                  lineHeight={lineHeight}
+                  fontSize={bookFontSize}
+                  lineHeight={bookLineHeight}
                 />
                 </>
               )}

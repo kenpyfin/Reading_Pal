@@ -65,11 +65,11 @@ class ReadingGuideItem(BaseModel):
     title: str = Field(..., description="Section title from document")
     takeaway: Optional[str] = Field(
         None,
-        description="Carry-forward residue — 2–3 sentences max; not a full substance dump",
+        description="Carry forward — what remains after the page is closed (2–3 sentences)",
     )
     thought_process: Optional[List[str]] = Field(
         None,
-        description="Read-along steps — author's rhetorical/argumentative moves in order",
+        description="Read along — how the author proceeds, including where the thread is easy to lose",
     )
     alternative_reading: Optional[str] = Field(
         None,
@@ -117,7 +117,7 @@ class ReadingGuideItem(BaseModel):
     hub_score: Optional[int] = Field(0, description="Cross-reference count that marks this section as a knowledge hub")
     purpose: Optional[str] = Field(
         None,
-        description="Signpost — why this stretch matters in the book's arc (1–2 sentences)",
+        description="Signpost — what this stretch is about, and why it is here (1–2 sentences)",
     )
 
 

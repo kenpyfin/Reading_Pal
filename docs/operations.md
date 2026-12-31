@@ -222,6 +222,7 @@ Before running:
 - Output files are keyed by **`sanitized_title`** (e.g. `My_Book.md`), not `job_id`. The API returns **409** if the user already has a book with the same sanitized title in `pending`, `processing`, or `completed` (re-upload after delete is allowed; `failed` rows do not block).
 - **Cancel** in the book list deletes the DB row and shared markdown/images for that title; pdf_service may still finish the job in the background.
 - Stuck `processing` jobs are marked `failed` after `STUCK_JOB_THRESHOLD_SECONDS` (default 24h); old `pending`/`failed` rows are purged per `OLD_RECORD_THRESHOLD_SECONDS` (default 6h). See `backend/services/cleanup_service.py`.
+- When document processing fails, the worker copies the upload to `<parent of PDF_STORAGE_PATH>/failed/<temp filename>` and logs that path. The temporary file under `PDF_STORAGE_PATH` is still deleted. The failed copy stays until it is removed by hand.
 
 After startup:
 
