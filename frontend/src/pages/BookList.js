@@ -1,7 +1,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getAuthHeaders } from '../utils/authRequest';
+import {
+  bookListSearchForPage,
+  clampBookListPage,
+  initialBookListPage,
+  writeStoredBookListPage,
+} from '../utils/bookListPage';
 import {
   putBookListSnapshot,
   getBookListSnapshot,
@@ -31,9 +37,16 @@ function BookList() {
   const [renamingId, setRenamingId] = useState(null);
   const [menuBookId, setMenuBookId] = useState(null);
   const menuRef = useRef(null);
-  
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Pagination state. Restored from ?page= or this tab, so leaving the list
+  // and coming back does not jump to page 1.
+  const [currentPage, setCurrentPage] = useState(() =>
+    initialBookListPage(
+      searchParams,
+      typeof sessionStorage !== 'undefined' ? sessionStorage : null
+    )
+  );
   const [totalBooks, setTotalBooks] = useState(0);
   const PAGE_SIZE = 10;
 
@@ -56,6 +69,17 @@ function BookList() {
   useEffect(() => {
     currentPageRef.current = currentPage;
   }, [currentPage]);
+
+  useEffect(() => {
+    writeStoredBookListPage(
+      typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+      currentPage
+    );
+    const next = bookListSearchForPage(searchParams, currentPage);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [currentPage, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!menuBookId) return undefined;
@@ -145,6 +169,7 @@ function BookList() {
 
       console.log("[BookList.js SRC CONSOLE.LOG] Request headers being sent to /api/books/:", JSON.stringify(requestHeaders));
 
+      let keepLoading = false;
       try {
           const skip = (currentPage - 1) * PAGE_SIZE;
           const response = await fetch(`/api/books/?skip=${skip}&limit=${PAGE_SIZE}`, {
@@ -167,7 +192,15 @@ function BookList() {
           let nextTotal = 0;
           if (totalCount !== null) {
               nextTotal = parseInt(totalCount, 10);
-              setTotalBooks(nextTotal);
+              if (Number.isFinite(nextTotal)) {
+                setTotalBooks(nextTotal);
+                const clamped = clampBookListPage(currentPage, nextTotal, PAGE_SIZE);
+                if (clamped !== currentPage) {
+                  keepLoading = true;
+                  setCurrentPage(clamped);
+                  return;
+                }
+              }
           }
 
           const data = await response.json();
@@ -206,7 +239,9 @@ function BookList() {
             setError(error.message || "Failed to load books. Please try again later.");
           }
       } finally {
-          setLoading(false);
+          if (!keepLoading) {
+            setLoading(false);
+          }
       }
   }, [currentPage, applyOfflinePage, loadOfflineBooks]);
 

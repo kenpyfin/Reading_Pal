@@ -188,6 +188,15 @@ def test_page_boundary_starts_on_chapter_line():
     assert any(boundary["start"] == chapter_at for boundary in boundaries)
 
 
+def test_default_format_prompt_states_the_three_reading_jobs():
+    from backend.services.prompt_defaults import DEFAULT_GUIDE_FORMAT_PROMPT
+
+    assert "What is this stretch about, and why is it here?" in DEFAULT_GUIDE_FORMAT_PROMPT
+    assert "loses the thread" in DEFAULT_GUIDE_FORMAT_PROMPT
+    assert "once the page is closed" in DEFAULT_GUIDE_FORMAT_PROMPT
+    assert "What of it" in DEFAULT_GUIDE_FORMAT_PROMPT
+
+
 def test_prompt_override_blank_uses_default_and_custom_is_stored():
     from backend.services.prompt_defaults import (
         DEFAULT_GUIDE_FORMAT_PROMPT,

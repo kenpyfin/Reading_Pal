@@ -24,6 +24,7 @@ from parsers.document_parsers import (
     epub_bytes_to_markdown,
     html_bytes_to_markdown,
     images_are_already_inline,
+    keep_failed_upload,
     mobi_or_azw_to_epub_bytes,
     txt_bytes_to_markdown,
 )
@@ -511,7 +512,8 @@ def reformat_markdown_with_ollama(md_text):
 
     logger.info(f"Splitting markdown into chunks for Ollama reformatting (model: {OLLAMA_REFORMAT_MODEL}, max_chunk_size={MAX_CHUNK_CHARS})...")
     # Max chunks can be increased if documents are very long and this becomes a bottleneck
-    chunks = split_markdown_into_chunks(md_text, max_chunk_size=MAX_CHUNK_CHARS, max_chunks=15) 
+    # Increased max_chunks to prevent problematic recombination into overly large chunks.
+    chunks = split_markdown_into_chunks(md_text, max_chunk_size=MAX_CHUNK_CHARS, max_chunks=1000)
     logger.info(f"Markdown split into {len(chunks)} chunks.")
 
     reformatted_chunks = []
@@ -599,12 +601,12 @@ Reformat the following Markdown text according to these strict instructions:
             
             # Basic validation: Check if the reformatted chunk is not empty if the original wasn't
             if not reformatted_chunk.strip() and chunk.strip():
-                logger.warning(f"Ollama ({OLLAMA_REFORMAT_MODEL}) returned an empty reformatted chunk {i+1} for a non-empty original chunk (after potential stripping). Using original chunk.")
+                logger.warning(f"Ollama ({OLLAMA_REFORMAT_MODEL}) returned an empty reformatted chunk {i+1} for a non-empty original chunk (after potential stripping). USING ORIGINAL CHUNK.")
                 reformatted_chunks.append(chunk)
-            # Check for significant reduction in content, which might indicate over-summarization or errors
+            # Check for significant reduction in content, which might indicate over-summarization or errors by the LLM
             elif len(reformatted_chunk) < len(chunk) * 0.75 and len(chunk) > 200: # If shrunk by more than 25% for reasonably sized chunks
-                logger.warning(f"Chunk {i+1} significantly shrunk after Ollama ({OLLAMA_REFORMAT_MODEL}) reformatting. Original: {len(chunk)}, Reformatted: {len(reformatted_chunk)}. Consider reviewing output. Using reformatted chunk for now.")
-                reformatted_chunks.append(reformatted_chunk)
+                logger.warning(f"Chunk {i+1} significantly shrunk after Ollama ({OLLAMA_REFORMAT_MODEL}) reformatting. Original: {len(chunk)}, Reformatted: {len(reformatted_chunk)}. USING ORIGINAL CHUNK.")
+                reformatted_chunks.append(chunk) # Use original chunk if significantly shrunk
             else:
                 reformatted_chunks.append(reformatted_chunk)
             logger.info(f"Received response for chunk {i+1}. Reformatted length: {len(reformatted_chunk)} characters.")
@@ -685,7 +687,7 @@ def split_markdown_into_chunks(md_text: str, max_chunk_size: int = 10000, max_ch
         chunks = combined_chunks
         logger.warning(f"Recombined into {len(chunks)} chunks.")
         for i, chunk_item in enumerate(chunks):
-            logger.info(f"Recombined chunk {i} length: {len(chunk_item)} characters.")
+            logger.info(f"  Recombined chunk {i} length: {len(chunk_item)} characters.")
 
 
     # Final check to ensure no empty chunks are returned
@@ -717,7 +719,8 @@ def reformat_markdown_with_gemini(md_text: str) -> str:
     MAX_CHUNK_CHARS_GEMINI = 40000
 
     logger.info(f"Splitting markdown into chunks for Gemini reformatting (max_chunk_size={MAX_CHUNK_CHARS_GEMINI})...")
-    chunks = split_markdown_into_chunks(md_text, max_chunk_size=MAX_CHUNK_CHARS_GEMINI, max_chunks=20) # Allow more chunks if needed
+    # Increased max_chunks to prevent problematic recombination into overly large chunks.
+    chunks = split_markdown_into_chunks(md_text, max_chunk_size=MAX_CHUNK_CHARS_GEMINI, max_chunks=1000)
     logger.info(f"Markdown split into {len(chunks)} chunks for Gemini.")
 
     reformatted_chunks = []
@@ -756,10 +759,17 @@ def reformat_markdown_with_gemini(md_text: str) -> str:
             reformatted_chunk = _restore_markdown_image_links(reformatted_chunk, token_map)
 
             logger.info(f"Received response for chunk {i+1}. Reformatted length: {len(reformatted_chunk)} characters.")
-            
-            if len(reformatted_chunk) < len(chunk) * 0.5 and len(chunk) > 100:
-                logger.warning(f"Gemini Chunk {i+1} significantly shrunk. Original: {len(chunk)}, Reformatted: {len(reformatted_chunk)}")
-            reformatted_chunks.append(reformatted_chunk)
+
+            # Basic validation: Check if the reformatted chunk is not empty if the original wasn't
+            if not reformatted_chunk.strip() and chunk.strip():
+                logger.warning(f"Gemini returned an empty reformatted chunk {i+1} for a non-empty original chunk. USING ORIGINAL CHUNK.")
+                reformatted_chunks.append(chunk)
+            # Check for significant reduction in content (standardized to 75% threshold, 200 char min like Ollama)
+            elif len(reformatted_chunk) < len(chunk) * 0.75 and len(chunk) > 200:
+                logger.warning(f"Gemini Chunk {i+1} significantly shrunk (reformatted < 75% of original). Original: {len(chunk)}, Reformatted: {len(reformatted_chunk)}. USING ORIGINAL CHUNK.")
+                reformatted_chunks.append(chunk) # Use original chunk if significantly shrunk
+            else:
+                reformatted_chunks.append(reformatted_chunk)
         except Exception as e:
             logger.error(f"Error reformatting chunk {i+1} with Gemini: {e}", exc_info=True)
             # Fallback: return the original chunk if reformatting fails
@@ -1204,6 +1214,9 @@ async def perform_pdf_processing(
         callback_status = "failed"
         callback_message = f"Processing failed: {str(e)}"
         processing_error_detail = str(e)
+        kept = keep_failed_upload(temp_input_path, PDF_STORAGE_PATH)
+        if kept:
+            logger.warning("Job %s: Kept failed upload at %s", job_id, kept)
     finally:
         # Cleanup temporary file regardless of success or failure
         try:

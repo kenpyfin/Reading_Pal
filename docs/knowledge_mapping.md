@@ -53,14 +53,16 @@ Always-visible card body uses three orthogonal fields (full substance lives in A
 
 | UI label | Field | Job |
 |---|---|---|
-| Signpost | `purpose` | Why this stretch matters in the book’s arc (1–2 sentences) |
-| Read along | `thought_process` | Author’s moves in order (3–5 verb/move steps; primary guide) |
-| Carry forward | `takeaway` | Residue only (2–3 sentences max) |
+| Signpost | `purpose` | What this stretch is about, and why it is here (1–2 sentences) |
+| Read along | `thought_process` | How the author proceeds, in order, including where the thread is easy to lose (3–5 moves) |
+| Carry forward | `takeaway` | What remains after the page is closed (2–3 sentences the reader can say back) |
 
-Anti-duplication: do not repeat the same claim across the three fields; thread steps are moves, not mini-summaries; takeaway compresses the thread’s payoff rather than retelling it. `reading_summary` / `reading_bullets` are legacy and no longer generated.
+Signpost asks what the stretch is and why it sits there. Read along follows the author’s line while the page is open and marks the inference, turn, or sentence a skim would drop. Carry forward is what of it: residue the reader can recite with the book closed. Anti-duplication: do not repeat the same claim across the three fields; thread steps are moves, not mini-summaries; the takeaway is not a second copy of the thread. `reading_summary` / `reading_bullets` are legacy and no longer generated.
+
+The built-in wording is `DEFAULT_GUIDE_FORMAT_PROMPT` in `backend/services/prompt_defaults.py`. A saved override on that account still replaces it. The reader nav no longer opens a prompt editor, and `/settings/prompts` is not routed.
 
 ## Implementation Details
 
 - **Backend Logic**: `backend/services/knowledge_mapper.py`
-- **LLM Prompts**: `backend/services/llm_service.py` (`_build_semantic_reading_guide_items`)
+- **LLM Prompts**: `backend/services/prompt_defaults.py` (`DEFAULT_GUIDE_FORMAT_PROMPT`) and `backend/services/llm_service.py` (`_build_semantic_reading_guide_items`)
 - **Models**: `backend/models/reading_guide.py` (ReadingGuideItem)
